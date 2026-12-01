@@ -254,6 +254,12 @@
                         <span>Declaro que tenho conhecimento de que para validar a minha encomenda é necessário efetuar
                             o pagamento de um sinal de 10€ a seguir via Stripe. *</span>
                     </label>
+                    <label class="opcao-checkbox" for="confirmar">
+                        <input type="checkbox" id="confirmar" name="Confirmacao"
+                            value="Confirmação de encomenda" required>
+                        <span>Declaro que tenho conhecimento de que a minha encomenda só fica validada após receber um email de confirmação,
+                            se não o receber num prazo de 24h devo contactar o estabelecimento. *</span>
+                    </label>
                     <span class="mensagem-erro-inline" id="erro-confirmar-sinal"></span>
                 </div>
 
@@ -379,19 +385,36 @@
             const erroHora = document.getElementById('erro-hora');
             const erroMensagem = document.getElementById('erro-mensagem');
 
-            // Definir a data mínima para 48 horas depois da data atual
-            const dataMinimaCalendario = new Date();
-            dataMinimaCalendario.setDate(dataMinimaCalendario.getDate() + 2);
-            const ano = dataMinimaCalendario.getFullYear();
-            const mes = String(dataMinimaCalendario.getMonth() + 1).padStart(2, '0');
-            const dia = String(dataMinimaCalendario.getDate()).padStart(2, '0');
-            const dataMinima = `${ano}-${mes}-${dia}`;
-
-            dataInput.setAttribute('min', dataMinima);
-
             // Elementos de ajuda informativa
             const ajudaDataEl = document.getElementById('ajuda-data');
             const ajudaHoraEl = document.getElementById('ajuda-hora');
+
+            // Definir a data mínima: 48 horas depois, ou quarta-feira (+3 dias) aos domingos após as 15:00
+            function obterDataMinimaInfo() {
+                const agora = new Date();
+                const domingoApos15h = agora.getDay() === 0 && agora.getHours() >= 15;
+                const diasMinimos = domingoApos15h ? 3 : 2;
+                const dataMinimaCalendario = new Date(agora);
+                dataMinimaCalendario.setDate(dataMinimaCalendario.getDate() + diasMinimos);
+                const ano = dataMinimaCalendario.getFullYear();
+                const mes = String(dataMinimaCalendario.getMonth() + 1).padStart(2, '0');
+                const dia = String(dataMinimaCalendario.getDate()).padStart(2, '0');
+                return {
+                    dataMinima: `${ano}-${mes}-${dia}`,
+                    domingoApos15h
+                };
+            }
+
+            function atualizarDataMinima() {
+                const info = obterDataMinimaInfo();
+                dataInput.setAttribute('min', info.dataMinima);
+                if (ajudaDataEl && info.domingoApos15h) {
+                    ajudaDataEl.textContent = 'Segunda-feira: Fechado • Domingos após as 15:00: agendamento a partir de quarta-feira';
+                }
+                return info;
+            }
+
+            atualizarDataMinima();
 
             // Guardar a última mensagem de erro da hora de funcionamento
             let mensagemErroHoraActual = '';
@@ -566,8 +589,13 @@
                 const decoracaoValida = decoracaoInput.value !== '';
                 const velasValidas = valorVelas !== '';
                 const idadeVelasValida = !pretendeVelas || (idadeVelasInput.value.trim() !== '' && Number(idadeVelasInput.value) >= 0);
+                const { dataMinima, domingoApos15h } = atualizarDataMinima();
+                const mensagemMinimaPadrao = domingoApos15h
+                    ? 'Encomendas feitas ao domingo após as 15:00 só podem ser agendadas a partir de quarta-feira.'
+                    : 'A data de levantamento deve ser agendada com pelo menos 48 horas de antecedência.';
+
                 let dataValida = Boolean(dataInput.value && dataInput.value >= dataMinima);
-                let mensagemErroDataActual = 'A data de levantamento deve ser agendada com pelo menos 48 horas de antecedência.';
+                let mensagemErroDataActual = mensagemMinimaPadrao;
 
                 if (dataInput.value) {
                     const [anoD, mesD, diaD] = dataInput.value.split('-').map(Number);
@@ -578,8 +606,8 @@
                         dataInput.setCustomValidity('Estamos encerrados à segunda-feira.');
                     } else if (dataInput.value < dataMinima) {
                         dataValida = false;
-                        mensagemErroDataActual = 'A data de levantamento deve ser agendada com pelo menos 48 horas de antecedência.';
-                        dataInput.setCustomValidity('A data de levantamento deve ser agendada com pelo menos 48 horas de antecedência.');
+                        mensagemErroDataActual = mensagemMinimaPadrao;
+                        dataInput.setCustomValidity(mensagemMinimaPadrao);
                     } else {
                         dataInput.setCustomValidity('');
                     }
