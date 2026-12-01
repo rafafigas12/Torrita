@@ -197,6 +197,60 @@
             box-shadow: 0 0 0 3px rgba(60, 159, 123, 0.15);
         }
 
+        @media (min-width: 520px) {
+            .campo-grupo.campo-email {
+                grid-column: span 2;
+            }
+        }
+
+        .email-composto {
+            display: flex;
+            align-items: stretch;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #fdfbf8;
+            overflow: hidden;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .email-composto:focus-within {
+            border-color: var(--primary);
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(60, 159, 123, 0.15);
+        }
+
+        .email-composto input {
+            flex: 1;
+            min-width: 0;
+            border: none;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+        }
+
+        .email-composto input:focus {
+            border: none;
+            background: transparent;
+            box-shadow: none;
+        }
+
+        .email-composto select {
+            border: none;
+            border-left: 1px solid var(--border);
+            padding: 9px 10px;
+            font-family: inherit;
+            font-size: 0.88rem;
+            font-weight: 500;
+            color: var(--text-main);
+            background: #f5efe6;
+            cursor: pointer;
+            outline: none;
+        }
+
+        .email-composto select:focus {
+            background: #ede4d6;
+        }
+
         /* Barra de pesquisa rápida */
         .barra-pesquisa {
             display: flex;
@@ -690,9 +744,22 @@
                             <label for="cliente-telefone">Telefone / Telemóvel *</label>
                             <input type="tel" id="cliente-telefone" name="Telefone" required placeholder="Ex: 912 345 678">
                         </div>
-                        <div class="campo-grupo">
-                            <label for="cliente-email">Email do Cliente (para enviar PDF)</label>
-                            <input type="email" id="cliente-email" name="Email_Cliente" placeholder="Ex: maria@email.com">
+                        <div class="campo-grupo campo-email">
+                            <label for="cliente-email-usuario">Email do Cliente (para enviar PDF)</label>
+                            <div class="email-composto">
+                                <input type="text" id="cliente-email-usuario" name="Email_Usuario" placeholder="Ex: maria.silva" autocomplete="off">
+                                <select id="cliente-email-dominio" name="Email_Dominio" aria-label="Domínio do email">
+                                    <option value="@gmail.com" selected>@gmail.com</option>
+                                    <option value="@sapo.pt">@sapo.pt</option>
+                                    <option value="@hotmail.com">@hotmail.com</option>
+                                    <option value="@outlook.com">@outlook.com</option>
+                                    <option value="@outlook.pt">@outlook.pt</option>
+                                    <option value="@live.com.pt">@live.com.pt</option>
+                                    <option value="@icloud.com">@icloud.com</option>
+                                    <option value="@yahoo.com">@yahoo.com</option>
+                                    <option value="outro">Outro...</option>
+                                </select>
+                            </div>
                         </div>
                         <div class="campo-grupo">
                             <label for="levantamento-data">Data de Levantamento</label>
@@ -1182,13 +1249,23 @@
             });
         }
 
+        function obterEmailCliente() {
+            const parteLocal = document.getElementById('cliente-email-usuario').value.trim();
+            const dominio = document.getElementById('cliente-email-dominio').value;
+            if (!parteLocal) return '';
+            if (dominio === 'outro' || parteLocal.includes('@')) {
+                return parteLocal;
+            }
+            return `${parteLocal}${dominio}`;
+        }
+
         function montarDadosEncomenda() {
             const itens = obterItensSelecionados();
             return {
                 numero: numeroEncomendaAtual,
                 nome: document.getElementById('cliente-nome').value.trim(),
                 telefone: document.getElementById('cliente-telefone').value.trim(),
-                email: document.getElementById('cliente-email').value.trim(),
+                email: obterEmailCliente(),
                 dataLevantamento: document.getElementById('levantamento-data').value || '-',
                 horaLevantamento: document.getElementById('levantamento-hora').value || '-',
                 observacoes: document.getElementById('observacoes').value.trim(),
@@ -1308,6 +1385,7 @@
             document.getElementById('sinal-valor').value = '';
 
             document.getElementById('pesquisa-artigo').value = '';
+            document.getElementById('cliente-email-usuario').placeholder = 'Ex: maria.silva';
             filtrarArtigos('');
             mostrarErro('');
             atualizarResumo();
@@ -1340,6 +1418,16 @@
             // Atualizar resumo quando nome muda
             document.getElementById('cliente-nome').addEventListener('input', atualizarResumo);
             document.getElementById('sinal-valor').addEventListener('input', atualizarResumo);
+
+            // Domínio de email predefinido
+            const inputEmailUsuario = document.getElementById('cliente-email-usuario');
+            const selectEmailDominio = document.getElementById('cliente-email-dominio');
+            selectEmailDominio.addEventListener('change', () => {
+                inputEmailUsuario.placeholder = selectEmailDominio.value === 'outro'
+                    ? 'Ex: maria@empresa.pt'
+                    : 'Ex: maria.silva';
+                inputEmailUsuario.focus();
+            });
 
             // Pesquisa rápida
             const inputPesquisa = document.getElementById('pesquisa-artigo');
@@ -1421,7 +1509,7 @@
                 }
                 if (dados.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dados.email)) {
                     mostrarErro('O endereço de email indicado não é válido.');
-                    document.getElementById('cliente-email').focus();
+                    document.getElementById('cliente-email-usuario').focus();
                     return;
                 }
                 if (dados.itens.length === 0) {
